@@ -17,6 +17,7 @@ const ctx = canvas.getContext("2d");
 const levelDisplay = document.getElementById("level-display");
 const shardsDisplay = document.getElementById("shards-display");
 const movesDisplay = document.getElementById("moves-display");
+const timeDisplay = document.getElementById("time-display");
 const eraBadge = document.getElementById("era-badge");
 const eraText = document.getElementById("era-text");
 
@@ -133,6 +134,29 @@ const LEVELS = [
       "####################",
     ],
   },
+  {
+    name: "Temporal Gauntlet",
+    timeLimit: 45,
+    hazards: [
+      { x: 5, y: 4, minX: 4, maxX: 15, vx: 0.07, vy: 0 },
+      { x: 14, y: 7, minX: 4, maxX: 15, vx: -0.07, vy: 0 },
+      { x: 10, y: 2, minY: 2, maxY: 9, vx: 0, vy: 0.06 },
+    ],
+    map: [
+      "####################",
+      "#S..P..1....A..2..*#",
+      "#...P.......A......#",
+      "#...PPPP..AAAAA....#",
+      "#..................#",
+      "#..###..####..###..#",
+      "#..#*...P..A...3#..#",
+      "#..................#",
+      "#..###..!..@..$##..#",
+      "#.......#..#..#E...#",
+      "#.......#..#..#....#",
+      "####################",
+    ],
+  },
 ];
 
 const state = {
@@ -154,7 +178,10 @@ const state = {
   collectedShards: 0,
   exit: { x: 18, y: 1 },
   grid: [],
-  switches: { "1": false, "2": false },
+  switches: { "1": false, "2": false, "3": false },
+  hazards: [],
+  timeLeft: null,
+  timerInterval: null,
   sequence: [],
   sequenceIndex: 0,
   sequenceTimer: null,
@@ -181,7 +208,26 @@ function loadLevel(index) {
   state.collectedShards = 0;
   state.moves = 0;
   state.era = "present";
-  state.switches = { "1": false, "2": false };
+  state.switches = { "1": false, "2": false, "3": false };
+  state.hazards = (level.hazards || []).map((h) => ({ ...h }));
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  state.timeLeft = level.timeLimit ?? null;
+  if (state.timeLeft !== null) {
+    state.timerInterval = setInterval(() => {
+      if (state.levelComplete) return;
+      state.timeLeft -= 1;
+      updateHUD();
+      if (state.timeLeft <= 0) {
+        clearInterval(state.timerInterval);
+        state.levelComplete = true;
+        overlayKicker.textContent = "TIME COLLAPSE";
+        overlayTitle.textContent = "Time's Up!";
+        overlayDesc.textContent = "The temporal field collapsed before you reached the portal.";
+        btnNext.style.display = "none";
+        overlay.classList.remove("hidden");
+      }
+    }, 1000);
+  }
   state.sequence = [];
   state.sequenceIndex = 0;
   if (state.sequenceTimer) clearTimeout(state.sequenceTimer);
@@ -228,7 +274,7 @@ function setupSwitchSequence() {
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const ch = state.grid[r][c];
-      if ((ch === "1" || ch === "2") && !presentSwitches.includes(ch)) {
+      if ((ch === "1" || ch === "2" || ch === "3") && !presentSwitches.includes(ch)) {
         presentSwitches.push(ch);
       }
     }
@@ -245,7 +291,7 @@ function setupSwitchSequence() {
 
   const chips = state.sequence
     .map((id) => {
-      const label = id === "1" ? "MAGENTA" : "TEAL";
+      const label = id === "1" ? "MAGENTA" : id === "2" ? "TEAL" : "GOLD";
       return `<span class="seq-chip seq-${id}">${label}</span>`;
     })
     .join("<span>→</span>");
@@ -265,6 +311,7 @@ function updateHUD() {
   levelDisplay.textContent = `${state.levelIndex + 1} / ${LEVELS.length}`;
   shardsDisplay.textContent = `${state.collectedShards} / ${state.shards.length}`;
   movesDisplay.textContent = String(state.moves);
+  timeDisplay.textContent = state.timeLeft !== null ? `${state.timeLeft}s` : "∞";
   eraText.textContent = state.era.toUpperCase();
   eraBadge.className = `era-badge era-${state.era}`;
 }
@@ -277,6 +324,7 @@ function isBlocked(x, y, era) {
   if (cell === "A" && era === "past") return true;
   if (cell === "!" && !state.switches["1"]) return true;
   if (cell === "@" && !state.switches["2"]) return true;
+  if (cell === "$" && !state.switches["3"]) return true;
   return false;
 }
 
@@ -340,16 +388,17 @@ function movePlayer(dx, dy) {
   }
 
   const stepped = state.grid[ny][nx];
-  if ((stepped === "1" || stepped === "2") && !state.switches[stepped]) {
+  if ((stepped === "1" || stepped === "2" || stepped === "3") && !state.switches[stepped]) {
     const expected = state.sequence[state.sequenceIndex];
     if (!expected || stepped === expected) {
       state.switches[stepped] = true;
       state.sequenceIndex += 1;
-      const color = stepped === "1" ? "236, 72, 153" : "45, 212, 191";
+      const color =
+        stepped === "1" ? "236, 72, 153" : stepped === "2" ? "45, 212, 191" : "251, 191, 36";
       spawnBurst(nx, ny, color);
     } else {
       // Wrong order: reset switches and briefly warn
-      state.switches = { "1": false, "2": false };
+      state.switches = { "1": false, "2": false, "3": false };
       state.sequenceIndex = 0;
       spawnBurst(nx, ny, "248, 113, 113");
       sequenceBanner.innerHTML = `<span style="color:#f87171">WRONG ORDER — SWITCHES RESET</span>`;
@@ -572,9 +621,10 @@ function render() {
           ctx.strokeRect(px + 5, py + 5, TILE - 10, TILE - 10);
           ctx.restore();
         }
-      } else if (cell === "1" || cell === "2") {
+      } else if (cell === "1" || cell === "2" || cell === "3") {
         const active = state.switches[cell];
-        const rgb = cell === "1" ? "236, 72, 153" : "45, 212, 191";
+        const rgb =
+          cell === "1" ? "236, 72, 153" : cell === "2" ? "45, 212, 191" : "251, 191, 36";
         const cx = px + TILE / 2;
         const cy = py + TILE / 2;
         const pulse = active ? 13 : 10 + Math.sin(state.tick * 3) * 1.8;
@@ -591,9 +641,15 @@ function render() {
         ctx.arc(cx, cy, active ? 6 : 4, 0, Math.PI * 2);
         ctx.fillStyle = active ? "#ffffff" : `rgb(${rgb})`;
         ctx.fill();
-      } else if (cell === "!" || cell === "@") {
-        const open = cell === "!" ? state.switches["1"] : state.switches["2"];
-        const rgb = cell === "!" ? "236, 72, 153" : "45, 212, 191";
+      } else if (cell === "!" || cell === "@" || cell === "$") {
+        const open =
+          cell === "!"
+            ? state.switches["1"]
+            : cell === "@"
+              ? state.switches["2"]
+              : state.switches["3"];
+        const rgb =
+          cell === "!" ? "236, 72, 153" : cell === "@" ? "45, 212, 191" : "251, 191, 36";
         if (!open) {
           ctx.fillStyle = `rgba(${rgb}, 0.26)`;
           drawRoundedRect(px + 3, py + 3, TILE - 6, TILE - 6, 6);
@@ -700,6 +756,34 @@ function render() {
   ctx.fill();
 
   ctx.restore();
+
+  // Moving hazards
+  for (const h of state.hazards) {
+    if (!state.levelComplete) {
+      h.x += h.vx;
+      h.y += h.vy;
+      if (h.vx !== 0 && (h.x <= h.minX || h.x >= h.maxX)) h.vx *= -1;
+      if (h.vy !== 0 && (h.y <= h.minY || h.y >= h.maxY)) h.vy *= -1;
+
+      const dist = Math.hypot(h.x - state.player.renderX, h.y - state.player.renderY);
+      if (dist < 0.55) {
+        spawnBurst(Math.round(h.x), Math.round(h.y), "248, 113, 113");
+        loadLevel(state.levelIndex);
+        break;
+      }
+    }
+
+    const hx = h.x * TILE + TILE / 2;
+    const hy = h.y * TILE + TILE / 2;
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(state.tick * 2);
+    ctx.fillStyle = "#f43f5e";
+    ctx.shadowColor = "#f43f5e";
+    ctx.shadowBlur = 14;
+    ctx.fillRect(-8, -8, 16, 16);
+    ctx.restore();
+  }
 
   // Activation particle bursts
   for (let i = state.bursts.length - 1; i >= 0; i--) {

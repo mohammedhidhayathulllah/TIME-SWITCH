@@ -313,6 +313,12 @@ body {
   border: 1px solid rgba(45, 212, 191, 0.6);
 }
 
+.seq-3 {
+  background: rgba(251, 191, 36, 0.25);
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.6);
+}
+
 #gameCanvas {
   display: block;
   width: 100%;
