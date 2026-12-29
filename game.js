@@ -27,8 +27,10 @@ const overlay = document.getElementById("overlay");
 const overlayKicker = document.getElementById("overlay-kicker");
 const overlayTitle = document.getElementById("overlay-title");
 const overlayDesc = document.getElementById("overlay-desc");
+const overlayStats = document.getElementById("overlay-stats");
 const btnNext = document.getElementById("btn-next");
 const btnRetry = document.getElementById("btn-retry");
+const btnOverlayHome = document.getElementById("btn-overlay-home");
 const btnEra = document.getElementById("btn-era");
 const btnReset = document.getElementById("btn-reset");
 const btnHome = document.getElementById("btn-home");
@@ -321,8 +323,14 @@ function loadLevel(index) {
         AudioFX.fail();
         state.levelComplete = true;
         overlayKicker.textContent = "TIME COLLAPSE";
+        overlayKicker.style.color = "var(--danger)";
         overlayTitle.textContent = "Time's Up!";
         overlayDesc.textContent = "The temporal field collapsed before you reached the portal.";
+        overlayStats.innerHTML = `
+          <div class="overlay-stat"><span>LEVEL</span><strong>${LEVELS[state.levelIndex].name}</strong></div>
+          <div class="overlay-stat"><span>MOVES</span><strong>${state.moves}</strong></div>
+          <div class="overlay-stat overlay-stat-highlight"><span>SCORE</span><strong>${state.score} pts</strong></div>
+        `;
         btnNext.style.display = "none";
         overlay.classList.remove("hidden");
       }
@@ -469,8 +477,14 @@ function damagePlayer(amount = 1) {
     state.levelComplete = true;
     if (state.timerInterval) clearInterval(state.timerInterval);
     overlayKicker.textContent = "TIMELINE INTEGRITY LOST";
+    overlayKicker.style.color = "var(--danger)";
     overlayTitle.textContent = "Defeated";
     overlayDesc.textContent = "Your temporal integrity reached zero. Try again!";
+    overlayStats.innerHTML = `
+      <div class="overlay-stat"><span>LEVEL</span><strong>${LEVELS[state.levelIndex].name}</strong></div>
+      <div class="overlay-stat"><span>MOVES</span><strong>${state.moves}</strong></div>
+      <div class="overlay-stat overlay-stat-highlight"><span>SCORE</span><strong>${state.score} pts</strong></div>
+    `;
     btnNext.style.display = "none";
     overlay.classList.remove("hidden");
   }
@@ -592,10 +606,18 @@ function showOverlay() {
 
   const isLast = state.levelIndex === LEVELS.length - 1;
   overlayKicker.textContent = isLast ? "ALL TIMELINES STABILIZED" : "TEMPORAL SYNC COMPLETE";
+  overlayKicker.style.color = "var(--success)";
   overlayTitle.textContent = isLast ? "Victory!" : `Level ${state.levelIndex + 1} Cleared`;
   overlayDesc.textContent = isLast
-    ? `Final Score: ${state.score} pts (Speed Bonus: +${speedBonus}) in ${state.moves} moves.`
-    : `Level Score: ${state.levelScore} pts (Speed Bonus: +${speedBonus}) • Total: ${state.score} pts.`;
+    ? `You mastered all ${LEVELS.length} temporal puzzles!`
+    : `Completed "${LEVELS[state.levelIndex].name}"`;
+  overlayStats.innerHTML = `
+    <div class="overlay-stat"><span>MOVES</span><strong>${state.moves}</strong></div>
+    <div class="overlay-stat"><span>TIME LEFT</span><strong>${state.timeLeft ?? 0}s</strong></div>
+    <div class="overlay-stat"><span>LEVEL SCORE</span><strong>${state.levelScore} pts</strong></div>
+    <div class="overlay-stat"><span>SPEED BONUS</span><strong>+${speedBonus} pts</strong></div>
+    <div class="overlay-stat overlay-stat-highlight"><span>FINAL SCORE</span><strong>${state.score} pts</strong></div>
+  `;
   btnNext.style.display = isLast ? "none" : "inline-block";
   overlay.classList.remove("hidden");
 }
@@ -623,6 +645,7 @@ btnPauseRestart.addEventListener("click", () => loadLevel(state.levelIndex));
 btnPauseHowto.addEventListener("click", () => menuHowto.click());
 btnPauseHome.addEventListener("click", showHome);
 btnRetry.addEventListener("click", () => loadLevel(state.levelIndex));
+btnOverlayHome.addEventListener("click", showHome);
 btnNext.addEventListener("click", () => {
   if (state.levelIndex + 1 < LEVELS.length) {
     loadLevel(state.levelIndex + 1);
