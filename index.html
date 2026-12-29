@@ -8,62 +8,113 @@
 </head>
 <body>
   <main class="game-shell">
-    <header class="hud">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">⧖</div>
-        <div>
-          <h1>TIME SWITCH</h1>
-          <p class="subtitle">Temporal Puzzle</p>
-        </div>
+    <!-- HOME SCREEN -->
+    <section id="home-screen" class="home-screen">
+      <div class="home-hero">
+        <div class="home-emblem" aria-hidden="true">⧖</div>
+        <p class="home-kicker">TEMPORAL PUZZLE</p>
+        <h1 class="home-title">TIME SWITCH</h1>
+        <p class="home-tagline">
+          Shift between <strong>Present</strong> and <strong>Past</strong> to phase through barriers,
+          gather Chrono Shards, and stabilize the timeline.
+        </p>
       </div>
 
-      <div class="hud-stats">
-        <div class="stat-pill">
-          <span class="stat-label">LEVEL</span>
-          <strong id="level-display">1 / 4</strong>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">SHARDS</span>
-          <strong id="shards-display">0 / 0</strong>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">MOVES</span>
-          <strong id="moves-display">0</strong>
-        </div>
-        <div id="era-badge" class="era-badge era-present">
-          <span class="era-dot"></span>
-          <span id="era-text">PRESENT</span>
-        </div>
-      </div>
-    </header>
+      <nav class="home-menu" aria-label="Main Menu">
+        <button id="menu-play" class="menu-btn menu-btn-primary" type="button">
+          <span>Play</span>
+          <span class="menu-arrow">→</span>
+        </button>
+        <button id="menu-levels" class="menu-btn" type="button">
+          <span>Level Selection</span>
+          <span class="menu-arrow">4 Levels</span>
+        </button>
+        <button id="menu-howto" class="menu-btn" type="button">
+          <span>How to Play</span>
+          <span class="menu-arrow">?</span>
+        </button>
+        <button id="menu-settings" class="menu-btn" type="button">
+          <span>Settings</span>
+          <span class="menu-arrow">⚙</span>
+        </button>
+        <button id="menu-exit" class="menu-btn menu-btn-danger" type="button">
+          <span>Exit</span>
+          <span class="menu-arrow">✕</span>
+        </button>
+      </nav>
+    </section>
 
-    <section class="stage-wrapper">
-      <canvas id="gameCanvas" width="800" height="480"></canvas>
+    <!-- GAMEPLAY SCREEN -->
+    <section id="game-screen" class="game-screen hidden">
+      <header class="hud">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">⧖</div>
+          <div>
+            <h1>TIME SWITCH</h1>
+            <p class="subtitle">Temporal Puzzle</p>
+          </div>
+        </div>
 
-      <div id="overlay" class="overlay hidden" role="dialog" aria-modal="true">
-        <div class="overlay-card">
-          <p id="overlay-kicker" class="overlay-kicker">TEMPORAL SYNC COMPLETE</p>
-          <h2 id="overlay-title">Level Cleared</h2>
-          <p id="overlay-desc" class="overlay-desc">You stabilized the timeline.</p>
-          <div class="overlay-actions">
-            <button id="btn-next" class="btn btn-primary">Next Level</button>
-            <button id="btn-retry" class="btn btn-secondary">Replay</button>
+        <div class="hud-stats">
+          <div class="stat-pill">
+            <span class="stat-label">LEVEL</span>
+            <strong id="level-display">1 / 4</strong>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">SHARDS</span>
+            <strong id="shards-display">0 / 0</strong>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">MOVES</span>
+            <strong id="moves-display">0</strong>
+          </div>
+          <div id="era-badge" class="era-badge era-present">
+            <span class="era-dot"></span>
+            <span id="era-text">PRESENT</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="stage-wrapper">
+        <canvas id="gameCanvas" width="800" height="480"></canvas>
+
+        <div id="overlay" class="overlay hidden" role="dialog" aria-modal="true">
+          <div class="overlay-card">
+            <p id="overlay-kicker" class="overlay-kicker">TEMPORAL SYNC COMPLETE</p>
+            <h2 id="overlay-title">Level Cleared</h2>
+            <p id="overlay-desc" class="overlay-desc">You stabilized the timeline.</p>
+            <div class="overlay-actions">
+              <button id="btn-next" class="btn btn-primary" type="button">Next Level</button>
+              <button id="btn-retry" class="btn btn-secondary" type="button">Replay</button>
+            </div>
           </div>
         </div>
       </div>
+
+      <footer class="controls-bar">
+        <div class="controls-hints">
+          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+          <span><kbd>Space</kbd> Switch Era</span>
+          <span><kbd>R</kbd> Reset</span>
+        </div>
+        <div class="controls-actions">
+          <button id="btn-era" class="btn-chip" type="button">Switch Era</button>
+          <button id="btn-reset" class="btn-chip" type="button">Reset</button>
+          <button id="btn-home" class="btn-chip" type="button">Home</button>
+        </div>
+      </footer>
     </section>
 
-    <footer class="controls-bar">
-      <div class="controls-hints">
-        <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
-        <span><kbd>Space</kbd> Switch Era</span>
-        <span><kbd>R</kbd> Reset Level</span>
+    <!-- MODALS (Level Select, How to Play, Settings, Exit) -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-title">Modal</h2>
+          <button id="modal-close" class="btn-icon" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
       </div>
-      <div class="controls-actions">
-        <button id="btn-era" class="btn-chip" type="button">Switch Era</button>
-        <button id="btn-reset" class="btn-chip" type="button">Reset</button>
-      </div>
-    </footer>
+    </div>
   </main>
 
   <script src="game.js"></script>

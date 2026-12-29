@@ -1,3 +1,16 @@
+const homeScreen = document.getElementById("home-screen");
+const gameScreen = document.getElementById("game-screen");
+const menuPlay = document.getElementById("menu-play");
+const menuLevels = document.getElementById("menu-levels");
+const menuHowto = document.getElementById("menu-howto");
+const menuSettings = document.getElementById("menu-settings");
+const menuExit = document.getElementById("menu-exit");
+
+const modalBackdrop = document.getElementById("modal-backdrop");
+const modalTitle = document.getElementById("modal-title");
+const modalBody = document.getElementById("modal-body");
+const modalClose = document.getElementById("modal-close");
+
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -15,6 +28,7 @@ const btnNext = document.getElementById("btn-next");
 const btnRetry = document.getElementById("btn-retry");
 const btnEra = document.getElementById("btn-era");
 const btnReset = document.getElementById("btn-reset");
+const btnHome = document.getElementById("btn-home");
 
 const TILE = 40;
 const COLS = 20; // 800 / 40
@@ -253,19 +267,21 @@ function render() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   // Subtle grid
-  ctx.strokeStyle = isPresent ? "rgba(56, 189, 248, 0.07)" : "rgba(245, 158, 11, 0.07)";
-  ctx.lineWidth = 1;
-  for (let c = 0; c <= COLS; c++) {
-    ctx.beginPath();
-    ctx.moveTo(c * TILE, 0);
-    ctx.lineTo(c * TILE, canvas.height);
-    ctx.stroke();
-  }
-  for (let r = 0; r <= ROWS; r++) {
-    ctx.beginPath();
-    ctx.moveTo(0, r * TILE);
-    ctx.lineTo(canvas.width, r * TILE);
-    ctx.stroke();
+  if (settings.showGrid) {
+    ctx.strokeStyle = isPresent ? "rgba(56, 189, 248, 0.07)" : "rgba(245, 158, 11, 0.07)";
+    ctx.lineWidth = 1;
+    for (let c = 0; c <= COLS; c++) {
+      ctx.beginPath();
+      ctx.moveTo(c * TILE, 0);
+      ctx.lineTo(c * TILE, canvas.height);
+      ctx.stroke();
+    }
+    for (let r = 0; r <= ROWS; r++) {
+      ctx.beginPath();
+      ctx.moveTo(0, r * TILE);
+      ctx.lineTo(canvas.width, r * TILE);
+      ctx.stroke();
+    }
   }
 
   // Tiles
@@ -357,7 +373,7 @@ function render() {
   ctx.restore();
 
   // Era switch flash
-  if (state.flashAlpha > 0.01) {
+  if (settings.eraFlash && state.flashAlpha > 0.01) {
     ctx.fillStyle = isPresent
       ? `rgba(56, 189, 248, ${state.flashAlpha})`
       : `rgba(245, 158, 11, ${state.flashAlpha})`;
@@ -367,6 +383,100 @@ function render() {
 
   requestAnimationFrame(render);
 }
+
+const settings = {
+  eraFlash: true,
+  showGrid: true,
+};
+
+function showHome() {
+  gameScreen.classList.add("hidden");
+  homeScreen.classList.remove("hidden");
+}
+
+function startGame(levelIndex = 0) {
+  homeScreen.classList.add("hidden");
+  modalBackdrop.classList.add("hidden");
+  gameScreen.classList.remove("hidden");
+  loadLevel(levelIndex);
+}
+
+function openModal(title, htmlContent) {
+  modalTitle.textContent = title;
+  modalBody.innerHTML = htmlContent;
+  modalBackdrop.classList.remove("hidden");
+}
+
+function closeModal() {
+  modalBackdrop.classList.add("hidden");
+}
+
+menuPlay.addEventListener("click", () => startGame(0));
+btnHome.addEventListener("click", showHome);
+modalClose.addEventListener("click", closeModal);
+modalBackdrop.addEventListener("click", (e) => {
+  if (e.target === modalBackdrop) closeModal();
+});
+
+menuLevels.addEventListener("click", () => {
+  const buttons = LEVELS.map(
+    (lvl, idx) => `
+      <button class="level-tile" data-level="${idx}" type="button">
+        <span class="level-num">LEVEL ${idx + 1}</span>
+        <span class="level-name">${lvl.name}</span>
+      </button>
+    `
+  ).join("");
+  openModal("Level Selection", `<div class="level-grid">${buttons}</div>`);
+  modalBody.querySelectorAll(".level-tile").forEach((btn) => {
+    btn.addEventListener("click", () => startGame(Number(btn.dataset.level)));
+  });
+});
+
+menuHowto.addEventListener("click", () => {
+  openModal(
+    "How to Play",
+    `
+      <p><strong>Move:</strong> Use <kbd>WASD</kbd> or <kbd>Arrow Keys</kbd> to navigate the grid.</p>
+      <p><strong>Switch Era:</strong> Press <kbd>Space</kbd> to shift between <strong>PRESENT</strong> (cyan) and <strong>PAST</strong> (amber).</p>
+      <p><strong>Phased Barriers:</strong> Cyan walls are solid in the Present and passable in the Past. Amber walls are solid in the Past and passable in the Present.</p>
+      <p><strong>Chrono Shards:</strong> Collect all purple shards in a level to unlock the emerald Chrono Portal.</p>
+    `
+  );
+});
+
+menuSettings.addEventListener("click", () => {
+  openModal(
+    "Settings",
+    `
+      <label class="setting-row">
+        <span>Era Switch Flash</span>
+        <input id="opt-flash" type="checkbox" ${settings.eraFlash ? "checked" : ""} />
+      </label>
+      <label class="setting-row">
+        <span>Show Temporal Grid</span>
+        <input id="opt-grid" type="checkbox" ${settings.showGrid ? "checked" : ""} />
+      </label>
+    `
+  );
+  document.getElementById("opt-flash").addEventListener("change", (e) => {
+    settings.eraFlash = e.target.checked;
+  });
+  document.getElementById("opt-grid").addEventListener("change", (e) => {
+    settings.showGrid = e.target.checked;
+  });
+});
+
+menuExit.addEventListener("click", () => {
+  openModal(
+    "Exit Game",
+    `
+      <p>Thank you for playing <strong>TIME SWITCH</strong>. You can close this browser tab or return to the main menu.</p>
+      <button id="btn-exit-return" class="btn btn-primary" type="button">Return to Home</button>
+    `
+  );
+  document.getElementById("btn-exit-return").addEventListener("click", closeModal);
+});
 
 loadLevel(0);
 requestAnimationFrame(render);
