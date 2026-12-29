@@ -19,6 +19,7 @@ const shardsDisplay = document.getElementById("shards-display");
 const movesDisplay = document.getElementById("moves-display");
 const timeDisplay = document.getElementById("time-display");
 const hpDisplay = document.getElementById("hp-display");
+const scoreDisplay = document.getElementById("score-display");
 const eraBadge = document.getElementById("era-badge");
 const eraText = document.getElementById("era-text");
 
@@ -172,6 +173,8 @@ const state = {
   levelIndex: 0,
   era: "present", // "present" | "past"
   moves: 0,
+  score: 0,
+  levelScore: 0,
   player: {
     x: 1,
     y: 1,
@@ -221,6 +224,8 @@ function loadLevel(index) {
   state.shards = [];
   state.collectedShards = 0;
   state.moves = 0;
+  state.levelScore = 0;
+  if (index === 0) state.score = 0;
   state.era = "present";
   state.switches = { "1": false, "2": false, "3": false };
   state.hazards = (level.hazards || []).map((h) => ({ ...h }));
@@ -345,6 +350,7 @@ function updateHUD() {
   timeDisplay.textContent = state.timeLeft !== null ? `${state.timeLeft}s` : "∞";
   timeDisplay.classList.toggle("time-low", state.timeLeft !== null && state.timeLeft <= 10);
   hpDisplay.textContent = String(state.hp);
+  scoreDisplay.textContent = String(state.score);
   eraText.textContent = state.era.toUpperCase();
   eraBadge.className = `era-badge era-${state.era}`;
 }
@@ -362,13 +368,19 @@ function isBlocked(x, y, era) {
   return false;
 }
 
+function addScore(points) {
+  state.levelScore = Math.max(0, state.levelScore + points);
+  state.score = Math.max(0, state.score + points);
+  updateHUD();
+}
+
 function damagePlayer(amount = 1) {
   if (state.invuln > 0 || state.levelComplete) return;
   state.hp = Math.max(0, state.hp - amount);
   state.invuln = 45;
   state.flashAlpha = 0.4;
   spawnBurst(state.player.x, state.player.y, "248, 113, 113");
-  updateHUD();
+  addScore(-75);
 
   if (state.hp <= 0) {
     state.levelComplete = true;
@@ -436,6 +448,7 @@ function movePlayer(dx, dy) {
     if (!shard.collected && shard.x === nx && shard.y === ny) {
       shard.collected = true;
       state.collectedShards += 1;
+      addScore(100);
       spawnBurst(nx, ny, "232, 121, 249");
     }
   }
@@ -449,13 +462,15 @@ function movePlayer(dx, dy) {
     if (!expected || stepped === expected) {
       state.switches[stepped] = true;
       state.sequenceIndex += 1;
+      addScore(150);
       const color =
         stepped === "1" ? "236, 72, 153" : stepped === "2" ? "45, 212, 191" : "251, 191, 36";
       spawnBurst(nx, ny, color);
     } else {
-      // Wrong order: reset switches and briefly warn
+      // Wrong order: reset switches, apply penalty, and briefly warn
       state.switches = { "1": false, "2": false, "3": false };
       state.sequenceIndex = 0;
+      addScore(-50);
       spawnBurst(nx, ny, "248, 113, 113");
       sequenceBanner.innerHTML = `<span style="color:#f87171">WRONG ORDER — SWITCHES RESET</span>`;
       sequenceBanner.classList.remove("hidden");
@@ -477,12 +492,16 @@ function movePlayer(dx, dy) {
 }
 
 function showOverlay() {
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  const speedBonus = state.timeLeft !== null ? state.timeLeft * 10 : 0;
+  if (speedBonus > 0) addScore(speedBonus);
+
   const isLast = state.levelIndex === LEVELS.length - 1;
   overlayKicker.textContent = isLast ? "ALL TIMELINES STABILIZED" : "TEMPORAL SYNC COMPLETE";
   overlayTitle.textContent = isLast ? "Victory!" : `Level ${state.levelIndex + 1} Cleared`;
   overlayDesc.textContent = isLast
-    ? `You mastered all ${LEVELS.length} temporal puzzles in ${state.moves} moves.`
-    : `Completed "${LEVELS[state.levelIndex].name}" in ${state.moves} moves.`;
+    ? `Final Score: ${state.score} pts (Speed Bonus: +${speedBonus}) in ${state.moves} moves.`
+    : `Level Score: ${state.levelScore} pts (Speed Bonus: +${speedBonus}) • Total: ${state.score} pts.`;
   btnNext.style.display = isLast ? "none" : "inline-block";
   overlay.classList.remove("hidden");
 }
