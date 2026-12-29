@@ -18,6 +18,7 @@ const levelDisplay = document.getElementById("level-display");
 const shardsDisplay = document.getElementById("shards-display");
 const movesDisplay = document.getElementById("moves-display");
 const timeDisplay = document.getElementById("time-display");
+const hpDisplay = document.getElementById("hp-display");
 const eraBadge = document.getElementById("era-badge");
 const eraText = document.getElementById("era-text");
 
@@ -142,15 +143,18 @@ const LEVELS = [
       { x: 14, y: 7, minX: 4, maxX: 15, vx: -0.07, vy: 0 },
       { x: 10, y: 2, minY: 2, maxY: 9, vx: 0, vy: 0.06 },
     ],
+    lasers: [
+      { x1: 6, y1: 1, x2: 6, y2: 4, minX: 5, maxX: 13, vx: 0.035 },
+    ],
     map: [
       "####################",
       "#S..P..1....A..2..*#",
       "#...P.......A......#",
       "#...PPPP..AAAAA....#",
-      "#..................#",
+      "#.......XX.........#",
       "#..###..####..###..#",
       "#..#*...P..A...3#..#",
-      "#..................#",
+      "#.......TT.........#",
       "#..###..!..@..$##..#",
       "#.......#..#..#E...#",
       "#.......#..#..#....#",
@@ -180,6 +184,10 @@ const state = {
   grid: [],
   switches: { "1": false, "2": false, "3": false },
   hazards: [],
+  lasers: [],
+  hp: 3,
+  invuln: 0,
+  timedActive: true,
   timeLeft: null,
   timerInterval: null,
   sequence: [],
@@ -210,6 +218,10 @@ function loadLevel(index) {
   state.era = "present";
   state.switches = { "1": false, "2": false, "3": false };
   state.hazards = (level.hazards || []).map((h) => ({ ...h }));
+  state.lasers = (level.lasers || []).map((l) => ({ ...l }));
+  state.hp = 3;
+  state.invuln = 0;
+  state.timedActive = true;
   if (state.timerInterval) clearInterval(state.timerInterval);
   state.timeLeft = level.timeLimit ?? null;
   if (state.timeLeft !== null) {
@@ -312,6 +324,7 @@ function updateHUD() {
   shardsDisplay.textContent = `${state.collectedShards} / ${state.shards.length}`;
   movesDisplay.textContent = String(state.moves);
   timeDisplay.textContent = state.timeLeft !== null ? `${state.timeLeft}s` : "∞";
+  hpDisplay.textContent = String(state.hp);
   eraText.textContent = state.era.toUpperCase();
   eraBadge.className = `era-badge era-${state.era}`;
 }
@@ -325,7 +338,27 @@ function isBlocked(x, y, era) {
   if (cell === "!" && !state.switches["1"]) return true;
   if (cell === "@" && !state.switches["2"]) return true;
   if (cell === "$" && !state.switches["3"]) return true;
+  if (cell === "T" && state.timedActive) return true;
   return false;
+}
+
+function damagePlayer(amount = 1) {
+  if (state.invuln > 0 || state.levelComplete) return;
+  state.hp = Math.max(0, state.hp - amount);
+  state.invuln = 45;
+  state.flashAlpha = 0.4;
+  spawnBurst(state.player.x, state.player.y, "248, 113, 113");
+  updateHUD();
+
+  if (state.hp <= 0) {
+    state.levelComplete = true;
+    if (state.timerInterval) clearInterval(state.timerInterval);
+    overlayKicker.textContent = "TIMELINE INTEGRITY LOST";
+    overlayTitle.textContent = "Defeated";
+    overlayDesc.textContent = "Your temporal integrity reached zero. Try again!";
+    btnNext.style.display = "none";
+    overlay.classList.remove("hidden");
+  }
 }
 
 function spawnBurst(gx, gy, color) {
@@ -388,6 +421,9 @@ function movePlayer(dx, dy) {
   }
 
   const stepped = state.grid[ny][nx];
+  if (stepped === "X") {
+    damagePlayer(1);
+  }
   if ((stepped === "1" || stepped === "2" || stepped === "3") && !state.switches[stepped]) {
     const expected = state.sequence[state.sequenceIndex];
     if (!expected || stepped === expected) {
@@ -536,6 +572,8 @@ function drawTimeParticles(isPresent) {
 
 function render() {
   state.tick += 0.05;
+  if (state.invuln > 0) state.invuln -= 1;
+  state.timedActive = Math.floor(state.tick / 6) % 2 === 0;
   const isPresent = state.era === "present";
 
   // Background
@@ -641,6 +679,27 @@ function render() {
         ctx.arc(cx, cy, active ? 6 : 4, 0, Math.PI * 2);
         ctx.fillStyle = active ? "#ffffff" : `rgb(${rgb})`;
         ctx.fill();
+      } else if (cell === "X") {
+        const pulse = 0.22 + Math.sin(state.tick * 3) * 0.1;
+        ctx.fillStyle = `rgba(244, 63, 94, ${pulse})`;
+        drawRoundedRect(px + 2, py + 2, TILE - 4, TILE - 4, 6);
+        ctx.strokeStyle = "rgba(244, 63, 94, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(px + 3, py + 3, TILE - 6, TILE - 6);
+      } else if (cell === "T") {
+        if (state.timedActive) {
+          ctx.fillStyle = "rgba(168, 85, 247, 0.35)";
+          drawRoundedRect(px + 3, py + 3, TILE - 6, TILE - 6, 6);
+          ctx.strokeStyle = "#a855f7";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px + 3, py + 3, TILE - 6, TILE - 6);
+        } else {
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = "rgba(168, 85, 247, 0.3)";
+          ctx.strokeRect(px + 5, py + 5, TILE - 10, TILE - 10);
+          ctx.restore();
+        }
       } else if (cell === "!" || cell === "@" || cell === "$") {
         const open =
           cell === "!"
@@ -767,9 +826,7 @@ function render() {
 
       const dist = Math.hypot(h.x - state.player.renderX, h.y - state.player.renderY);
       if (dist < 0.55) {
-        spawnBurst(Math.round(h.x), Math.round(h.y), "248, 113, 113");
-        loadLevel(state.levelIndex);
-        break;
+        damagePlayer(1);
       }
     }
 
@@ -782,6 +839,35 @@ function render() {
     ctx.shadowColor = "#f43f5e";
     ctx.shadowBlur = 14;
     ctx.fillRect(-8, -8, 16, 16);
+    ctx.restore();
+  }
+
+  // Moving laser barriers
+  for (const l of state.lasers) {
+    if (!state.levelComplete) {
+      l.x1 += l.vx;
+      l.x2 += l.vx;
+      if (l.x1 <= l.minX || l.x1 >= l.maxX) l.vx *= -1;
+
+      const px = state.player.renderX;
+      const py = state.player.renderY;
+      if (Math.abs(px - l.x1) < 0.35 && py >= l.y1 - 0.3 && py <= l.y2 + 0.3) {
+        damagePlayer(1);
+      }
+    }
+
+    const lx1 = l.x1 * TILE + TILE / 2;
+    const ly1 = l.y1 * TILE + TILE / 2;
+    const ly2 = l.y2 * TILE + TILE / 2;
+    ctx.save();
+    ctx.strokeStyle = "#f43f5e";
+    ctx.shadowColor = "#f43f5e";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(lx1, ly1);
+    ctx.lineTo(lx1, ly2);
+    ctx.stroke();
     ctx.restore();
   }
 
