@@ -41,6 +41,10 @@ const ROWS = 12; // 480 / 40
 // 'S' = Player Start
 // 'E' = Chrono Portal (Exit)
 // '*' = Chrono Shard (collectible, unlocks exit)
+// '1' = Magenta Switch (opens '!' gates)
+// '!' = Magenta Gate
+// '2' = Teal Switch (opens '@' gates)
+// '@' = Teal Gate
 const LEVELS = [
   {
     name: "First Echo",
@@ -81,14 +85,14 @@ const LEVELS = [
     map: [
       "####################",
       "#S..P.......A.....*#",
-      "#...P.......A......#",
+      "#...P..1....A......#",
       "#...P..###..A..###.#",
       "#...P..#.#..A..#...#",
       "#......#.#.....#...#",
       "#..#####.#..####...#",
       "#..*.....#.........#",
       "#..PPPPPP#..AAAAA..#",
-      "#........#..A...E..#",
+      "#........!..A...E..#",
       "#........#..A......#",
       "####################",
     ],
@@ -98,13 +102,13 @@ const LEVELS = [
     map: [
       "####################",
       "#S..P....*....A...*#",
-      "#...P.........A....#",
+      "#...P..1......A..2.#",
       "#...PPPP..AAAAA....#",
       "#..................#",
       "#..######..######..#",
       "#..#....P..A....#..#",
       "#..#.*..P..A..E.#..#",
-      "#..#....P..A....#..#",
+      "#..#....!..@....#..#",
       "#..######..######..#",
       "#..................#",
       "####################",
@@ -131,6 +135,8 @@ const state = {
   collectedShards: 0,
   exit: { x: 18, y: 1 },
   grid: [],
+  switches: { "1": false, "2": false },
+  bursts: [],
   flashAlpha: 0,
   shockwave: 0,
   tick: 0,
@@ -153,6 +159,8 @@ function loadLevel(index) {
   state.collectedShards = 0;
   state.moves = 0;
   state.era = "present";
+  state.switches = { "1": false, "2": false };
+  state.bursts = [];
   state.levelComplete = false;
   state.flashAlpha = 0;
 
@@ -203,7 +211,26 @@ function isBlocked(x, y, era) {
   if (cell === "#") return true;
   if (cell === "P" && era === "present") return true;
   if (cell === "A" && era === "past") return true;
+  if (cell === "!" && !state.switches["1"]) return true;
+  if (cell === "@" && !state.switches["2"]) return true;
   return false;
+}
+
+function spawnBurst(gx, gy, color) {
+  const cx = gx * TILE + TILE / 2;
+  const cy = gy * TILE + TILE / 2;
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const speed = 1.2 + Math.random() * 2;
+    state.bursts.push({
+      x: cx,
+      y: cy,
+      vx: Math.cos(a) * speed,
+      vy: Math.sin(a) * speed,
+      alpha: 1,
+      color,
+    });
+  }
 }
 
 function switchEra() {
@@ -244,7 +271,15 @@ function movePlayer(dx, dy) {
     if (!shard.collected && shard.x === nx && shard.y === ny) {
       shard.collected = true;
       state.collectedShards += 1;
+      spawnBurst(nx, ny, "232, 121, 249");
     }
+  }
+
+  const stepped = state.grid[ny][nx];
+  if ((stepped === "1" || stepped === "2") && !state.switches[stepped]) {
+    state.switches[stepped] = true;
+    const color = stepped === "1" ? "236, 72, 153" : "45, 212, 191";
+    spawnBurst(nx, ny, color);
   }
 
   updateHUD();
@@ -458,6 +493,41 @@ function render() {
           ctx.strokeRect(px + 5, py + 5, TILE - 10, TILE - 10);
           ctx.restore();
         }
+      } else if (cell === "1" || cell === "2") {
+        const active = state.switches[cell];
+        const rgb = cell === "1" ? "236, 72, 153" : "45, 212, 191";
+        const cx = px + TILE / 2;
+        const cy = py + TILE / 2;
+        const pulse = active ? 13 : 10 + Math.sin(state.tick * 3) * 1.8;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgb}, ${active ? 0.35 : 0.16})`;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = `rgb(${rgb})`;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, active ? 6 : 4, 0, Math.PI * 2);
+        ctx.fillStyle = active ? "#ffffff" : `rgb(${rgb})`;
+        ctx.fill();
+      } else if (cell === "!" || cell === "@") {
+        const open = cell === "!" ? state.switches["1"] : state.switches["2"];
+        const rgb = cell === "!" ? "236, 72, 153" : "45, 212, 191";
+        if (!open) {
+          ctx.fillStyle = `rgba(${rgb}, 0.26)`;
+          drawRoundedRect(px + 3, py + 3, TILE - 6, TILE - 6, 6);
+          ctx.strokeStyle = `rgb(${rgb})`;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px + 3, py + 3, TILE - 6, TILE - 6);
+        } else {
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = `rgba(${rgb}, 0.25)`;
+          ctx.strokeRect(px + 6, py + 6, TILE - 12, TILE - 12);
+          ctx.restore();
+        }
       }
     }
   }
@@ -551,6 +621,22 @@ function render() {
   ctx.fill();
 
   ctx.restore();
+
+  // Activation particle bursts
+  for (let i = state.bursts.length - 1; i >= 0; i--) {
+    const b = state.bursts[i];
+    b.x += b.vx;
+    b.y += b.vy;
+    b.alpha *= 0.9;
+    if (b.alpha < 0.04) {
+      state.bursts.splice(i, 1);
+      continue;
+    }
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${b.color}, ${b.alpha})`;
+    ctx.fill();
+  }
 
   // Era switch shockwave ring
   if (state.shockwave > 0.01) {
