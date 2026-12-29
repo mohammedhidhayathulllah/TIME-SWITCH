@@ -48,6 +48,24 @@ const ROWS = 12; // 480 / 40
 // '@' = Teal Gate
 const LEVELS = [
   {
+    name: "Tutorial: Time Basics",
+    hint: "Step on the Magenta switch to open the gate, press Space to phase through cyan walls, grab the shard, and enter the portal.",
+    map: [
+      "####################",
+      "#..................#",
+      "#..S...1...!...P.E.#",
+      "#..........#...P...#",
+      "#..........#.*.P...#",
+      "#..........#####...#",
+      "#..................#",
+      "#..................#",
+      "#..................#",
+      "#..................#",
+      "#..................#",
+      "####################",
+    ],
+  },
+  {
     name: "First Echo",
     map: [
       "####################",
@@ -232,12 +250,15 @@ function setupSwitchSequence() {
     })
     .join("<span>→</span>");
 
-  sequenceBanner.innerHTML = `<span>MEMORIZE ORDER:</span>${chips}`;
+  const hintText = LEVELS[state.levelIndex].hint;
+  sequenceBanner.innerHTML = hintText
+    ? `<span>${hintText}</span>`
+    : `<span>MEMORIZE ORDER:</span>${chips}`;
   sequenceBanner.classList.remove("hidden");
 
   state.sequenceTimer = setTimeout(() => {
     sequenceBanner.classList.add("hidden");
-  }, 3000);
+  }, hintText ? 5500 : 3000);
 }
 
 function updateHUD() {
