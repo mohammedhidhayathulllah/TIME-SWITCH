@@ -32,6 +32,11 @@ const btnRetry = document.getElementById("btn-retry");
 const btnEra = document.getElementById("btn-era");
 const btnReset = document.getElementById("btn-reset");
 const btnHome = document.getElementById("btn-home");
+const btnPause = document.getElementById("btn-pause");
+const pauseOverlay = document.getElementById("pause-overlay");
+const btnResume = document.getElementById("btn-resume");
+const btnPauseHome = document.getElementById("btn-pause-home");
+const progressFill = document.getElementById("progress-fill");
 const sequenceBanner = document.getElementById("sequence-banner");
 
 const TILE = 40;
@@ -206,6 +211,7 @@ const state = {
   flashAlpha: 0,
   shockwave: 0,
   tick: 0,
+  paused: false,
   levelComplete: false,
   particles: Array.from({ length: 36 }, () => ({
     x: Math.random() * 800,
@@ -233,11 +239,13 @@ function loadLevel(index) {
   state.hp = 3;
   state.invuln = 0;
   state.timedActive = true;
+  state.paused = false;
+  pauseOverlay.classList.add("hidden");
   if (state.timerInterval) clearInterval(state.timerInterval);
   state.timeLeft = level.timeLimit ?? null;
   if (state.timeLeft !== null) {
     state.timerInterval = setInterval(() => {
-      if (state.levelComplete) return;
+      if (state.levelComplete || state.paused) return;
       state.timeLeft -= 1;
       updateHUD();
       if (state.timeLeft <= 0) {
@@ -353,6 +361,11 @@ function updateHUD() {
   scoreDisplay.textContent = String(state.score);
   eraText.textContent = state.era.toUpperCase();
   eraBadge.className = `era-badge era-${state.era}`;
+
+  const totalGoals = state.shards.length + state.sequence.length;
+  const doneGoals = state.collectedShards + state.sequenceIndex;
+  const pct = totalGoals > 0 ? Math.round((doneGoals / totalGoals) * 100) : 0;
+  progressFill.style.width = `${pct}%`;
 }
 
 function isBlocked(x, y, era) {
@@ -410,8 +423,15 @@ function spawnBurst(gx, gy, color) {
   }
 }
 
+function togglePause() {
+  if (state.levelComplete || gameScreen.classList.contains("hidden")) return;
+  state.paused = !state.paused;
+  pauseOverlay.classList.toggle("hidden", !state.paused);
+  btnPause.textContent = state.paused ? "▶ Resume" : "⏸ Pause";
+}
+
 function switchEra() {
-  if (state.levelComplete) return;
+  if (state.levelComplete || state.paused) return;
   const nextEra = state.era === "present" ? "past" : "present";
   // Prevent switching if player is standing inside a tile that becomes solid
   if (isBlocked(state.player.x, state.player.y, nextEra)) {
@@ -425,7 +445,7 @@ function switchEra() {
 }
 
 function movePlayer(dx, dy) {
-  if (state.levelComplete) return;
+  if (state.levelComplete || state.paused) return;
   state.player.dirX = dx;
   state.player.dirY = dy;
 
@@ -517,11 +537,15 @@ window.addEventListener("keydown", (e) => {
   else if (e.code === "ArrowLeft" || e.code === "KeyA") movePlayer(-1, 0);
   else if (e.code === "ArrowRight" || e.code === "KeyD") movePlayer(1, 0);
   else if (e.code === "Space") switchEra();
+  else if (e.code === "KeyP" || e.code === "Escape") togglePause();
   else if (e.code === "KeyR") loadLevel(state.levelIndex);
 });
 
 btnEra.addEventListener("click", switchEra);
 btnReset.addEventListener("click", () => loadLevel(state.levelIndex));
+btnPause.addEventListener("click", togglePause);
+btnResume.addEventListener("click", togglePause);
+btnPauseHome.addEventListener("click", showHome);
 btnRetry.addEventListener("click", () => loadLevel(state.levelIndex));
 btnNext.addEventListener("click", () => {
   if (state.levelIndex + 1 < LEVELS.length) {
@@ -858,7 +882,7 @@ function render() {
 
   // Moving hazards
   for (const h of state.hazards) {
-    if (!state.levelComplete) {
+    if (!state.levelComplete && !state.paused) {
       h.x += h.vx;
       h.y += h.vy;
       if (h.vx !== 0 && (h.x <= h.minX || h.x >= h.maxX)) h.vx *= -1;
@@ -884,7 +908,7 @@ function render() {
 
   // Moving laser barriers
   for (const l of state.lasers) {
-    if (!state.levelComplete) {
+    if (!state.levelComplete && !state.paused) {
       l.x1 += l.vx;
       l.x2 += l.vx;
       if (l.x1 <= l.minX || l.x1 >= l.maxX) l.vx *= -1;

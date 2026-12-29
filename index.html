@@ -73,7 +73,7 @@
             <strong id="time-display">∞</strong>
           </div>
           <div class="stat-pill">
-            <span class="stat-label">HP</span>
+            <span class="stat-label">ATTEMPTS</span>
             <strong id="hp-display">3</strong>
           </div>
           <div class="stat-pill">
@@ -84,8 +84,13 @@
             <span class="era-dot"></span>
             <span id="era-text">PRESENT</span>
           </div>
+          <button id="btn-pause" class="btn-chip" type="button" title="Pause (P)">⏸ Pause</button>
         </div>
       </header>
+
+      <div class="progress-bar-wrap" aria-label="Level Progress">
+        <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+      </div>
 
       <div class="stage-wrapper">
         <div id="sequence-banner" class="sequence-banner hidden" aria-live="polite"></div>
@@ -99,6 +104,18 @@
             <div class="overlay-actions">
               <button id="btn-next" class="btn btn-primary" type="button">Next Level</button>
               <button id="btn-retry" class="btn btn-secondary" type="button">Replay</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="pause-overlay" class="overlay hidden" role="dialog" aria-modal="true">
+          <div class="overlay-card">
+            <p class="overlay-kicker" style="color: var(--present);">TEMPORAL STASIS</p>
+            <h2>Game Paused</h2>
+            <p class="overlay-desc">Timeline frozen. Resume when ready.</p>
+            <div class="overlay-actions">
+              <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+              <button id="btn-pause-home" class="btn btn-secondary" type="button">Home</button>
             </div>
           </div>
         </div>
