@@ -342,7 +342,12 @@ function loadLevel(index) {
   if (state.sequenceTimer) clearTimeout(state.sequenceTimer);
   if (state.sequenceInterval) clearInterval(state.sequenceInterval);
   state.bursts = [];
+  state.popups = [];
   state.levelComplete = false;
+  state.paused = false;
+  pauseOverlay.classList.add("hidden");
+  btnPause.textContent = "⏸ Pause";
+  btnNext.style.display = "inline-block";
   state.flashAlpha = 0;
 
   for (let r = 0; r < ROWS; r++) {
@@ -742,9 +747,11 @@ function drawTimeParticles(isPresent) {
 }
 
 function render() {
-  state.tick += 0.05;
-  if (state.invuln > 0) state.invuln -= 1;
-  state.timedActive = Math.floor(state.tick / 6) % 2 === 0;
+  if (!state.paused) {
+    state.tick += 0.05;
+    if (state.invuln > 0) state.invuln -= 1;
+    state.timedActive = Math.floor(state.tick / 6) % 2 === 0;
+  }
   const isPresent = state.era === "present";
 
   // Background
@@ -1109,6 +1116,10 @@ function showHome() {
   if (state.timerInterval) clearInterval(state.timerInterval);
   if (state.sequenceTimer) clearTimeout(state.sequenceTimer);
   if (state.sequenceInterval) clearInterval(state.sequenceInterval);
+  state.paused = false;
+  overlay.classList.add("hidden");
+  pauseOverlay.classList.add("hidden");
+  btnPause.textContent = "⏸ Pause";
   gameScreen.classList.add("hidden");
   homeScreen.classList.remove("hidden");
 }
