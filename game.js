@@ -29,6 +29,7 @@ const btnRetry = document.getElementById("btn-retry");
 const btnEra = document.getElementById("btn-era");
 const btnReset = document.getElementById("btn-reset");
 const btnHome = document.getElementById("btn-home");
+const sequenceBanner = document.getElementById("sequence-banner");
 
 const TILE = 40;
 const COLS = 20; // 800 / 40
@@ -136,6 +137,9 @@ const state = {
   exit: { x: 18, y: 1 },
   grid: [],
   switches: { "1": false, "2": false },
+  sequence: [],
+  sequenceIndex: 0,
+  sequenceTimer: null,
   bursts: [],
   flashAlpha: 0,
   shockwave: 0,
@@ -160,6 +164,9 @@ function loadLevel(index) {
   state.moves = 0;
   state.era = "present";
   state.switches = { "1": false, "2": false };
+  state.sequence = [];
+  state.sequenceIndex = 0;
+  if (state.sequenceTimer) clearTimeout(state.sequenceTimer);
   state.bursts = [];
   state.levelComplete = false;
   state.flashAlpha = 0;
@@ -194,7 +201,43 @@ function loadLevel(index) {
   }
 
   overlay.classList.add("hidden");
+  setupSwitchSequence();
   updateHUD();
+}
+
+function setupSwitchSequence() {
+  const presentSwitches = [];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const ch = state.grid[r][c];
+      if ((ch === "1" || ch === "2") && !presentSwitches.includes(ch)) {
+        presentSwitches.push(ch);
+      }
+    }
+  }
+
+  if (presentSwitches.length === 0) {
+    sequenceBanner.classList.add("hidden");
+    return;
+  }
+
+  // Shuffle to create a random switch sequence
+  state.sequence = [...presentSwitches].sort(() => Math.random() - 0.5);
+  state.sequenceIndex = 0;
+
+  const chips = state.sequence
+    .map((id) => {
+      const label = id === "1" ? "MAGENTA" : "TEAL";
+      return `<span class="seq-chip seq-${id}">${label}</span>`;
+    })
+    .join("<span>→</span>");
+
+  sequenceBanner.innerHTML = `<span>MEMORIZE ORDER:</span>${chips}`;
+  sequenceBanner.classList.remove("hidden");
+
+  state.sequenceTimer = setTimeout(() => {
+    sequenceBanner.classList.add("hidden");
+  }, 3000);
 }
 
 function updateHUD() {
@@ -277,9 +320,24 @@ function movePlayer(dx, dy) {
 
   const stepped = state.grid[ny][nx];
   if ((stepped === "1" || stepped === "2") && !state.switches[stepped]) {
-    state.switches[stepped] = true;
-    const color = stepped === "1" ? "236, 72, 153" : "45, 212, 191";
-    spawnBurst(nx, ny, color);
+    const expected = state.sequence[state.sequenceIndex];
+    if (!expected || stepped === expected) {
+      state.switches[stepped] = true;
+      state.sequenceIndex += 1;
+      const color = stepped === "1" ? "236, 72, 153" : "45, 212, 191";
+      spawnBurst(nx, ny, color);
+    } else {
+      // Wrong order: reset switches and briefly warn
+      state.switches = { "1": false, "2": false };
+      state.sequenceIndex = 0;
+      spawnBurst(nx, ny, "248, 113, 113");
+      sequenceBanner.innerHTML = `<span style="color:#f87171">WRONG ORDER — SWITCHES RESET</span>`;
+      sequenceBanner.classList.remove("hidden");
+      if (state.sequenceTimer) clearTimeout(state.sequenceTimer);
+      state.sequenceTimer = setTimeout(() => {
+        sequenceBanner.classList.add("hidden");
+      }, 1800);
+    }
   }
 
   updateHUD();
