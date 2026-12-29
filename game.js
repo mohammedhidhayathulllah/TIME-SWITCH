@@ -277,6 +277,7 @@ const state = {
   sequenceTimer: null,
   sequenceInterval: null,
   bursts: [],
+  popups: [],
   flashAlpha: 0,
   shockwave: 0,
   tick: 0,
@@ -461,6 +462,13 @@ function isBlocked(x, y, era) {
 function addScore(points) {
   state.levelScore = Math.max(0, state.levelScore + points);
   state.score = Math.max(0, state.score + points);
+  state.popups.push({
+    x: state.player.x * TILE + TILE / 2,
+    y: state.player.y * TILE,
+    text: points >= 0 ? `+${points}` : `${points}`,
+    color: points >= 0 ? "52, 211, 153" : "248, 113, 113",
+    alpha: 1,
+  });
   updateHUD();
 }
 
@@ -1048,6 +1056,23 @@ function render() {
     ctx.arc(b.x, b.y, 2.5, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(${b.color}, ${b.alpha})`;
     ctx.fill();
+  }
+
+  // Floating score popups
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const pop = state.popups[i];
+    pop.y -= 0.7;
+    pop.alpha *= 0.96;
+    if (pop.alpha < 0.05) {
+      state.popups.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.font = "bold 14px Inter, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = `rgba(${pop.color}, ${pop.alpha})`;
+    ctx.fillText(pop.text, pop.x, pop.y);
+    ctx.restore();
   }
 
   // Era switch shockwave ring
