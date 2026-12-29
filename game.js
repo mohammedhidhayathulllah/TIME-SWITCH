@@ -1193,5 +1193,30 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("button")) AudioFX.click();
 });
 
+// Mouse controls: left-click to step toward cursor, right-click to switch era
+canvas.addEventListener("click", (e) => {
+  if (state.levelComplete || state.paused) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const gx = Math.floor(((e.clientX - rect.left) * scaleX) / TILE);
+  const gy = Math.floor(((e.clientY - rect.top) * scaleY) / TILE);
+
+  const dx = gx - state.player.x;
+  const dy = gy - state.player.y;
+  if (dx === 0 && dy === 0) return;
+
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    movePlayer(dx > 0 ? 1 : -1, 0);
+  } else {
+    movePlayer(0, dy > 0 ? 1 : -1);
+  }
+});
+
+canvas.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  switchEra();
+});
+
 loadLevel(0);
 requestAnimationFrame(render);
