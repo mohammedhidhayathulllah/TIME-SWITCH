@@ -122,8 +122,17 @@ const state = {
   exit: { x: 18, y: 1 },
   grid: [],
   flashAlpha: 0,
+  shockwave: 0,
   tick: 0,
   levelComplete: false,
+  particles: Array.from({ length: 36 }, () => ({
+    x: Math.random() * 800,
+    y: Math.random() * 480,
+    r: 1 + Math.random() * 2.2,
+    vx: (Math.random() - 0.5) * 0.4,
+    vy: -0.25 - Math.random() * 0.55,
+    alpha: 0.25 + Math.random() * 0.55,
+  })),
 };
 
 function loadLevel(index) {
@@ -189,6 +198,7 @@ function switchEra() {
   }
   state.era = nextEra;
   state.flashAlpha = 0.35;
+  state.shockwave = 1;
   updateHUD();
 }
 
@@ -258,6 +268,81 @@ function drawRoundedRect(x, y, w, h, r) {
   ctx.fill();
 }
 
+function drawGlowingClock(cx, cy, radius, isPresent) {
+  const color = isPresent ? "56, 189, 248" : "245, 158, 11";
+  const dir = isPresent ? 1 : -1;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Outer holographic ring
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(${color}, 0.14)`;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Inner dashed ring
+  ctx.save();
+  ctx.rotate(state.tick * 0.15 * dir);
+  ctx.setLineDash([6, 10]);
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.78, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(${color}, 0.12)`;
+  ctx.stroke();
+  ctx.restore();
+
+  // Clock ticks
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * (radius * 0.86), Math.sin(a) * (radius * 0.86));
+    ctx.lineTo(Math.cos(a) * (radius * 0.94), Math.sin(a) * (radius * 0.94));
+    ctx.strokeStyle = `rgba(${color}, 0.2)`;
+    ctx.lineWidth = i % 3 === 0 ? 2 : 1;
+    ctx.stroke();
+  }
+
+  // Hour & Minute hands
+  const minAngle = state.tick * 0.45 * dir;
+  const hourAngle = state.tick * 0.08 * dir;
+
+  ctx.strokeStyle = `rgba(${color}, 0.25)`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(Math.cos(minAngle) * (radius * 0.65), Math.sin(minAngle) * (radius * 0.65));
+  ctx.stroke();
+
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(Math.cos(hourAngle) * (radius * 0.42), Math.sin(hourAngle) * (radius * 0.42));
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawTimeParticles(isPresent) {
+  const color = isPresent ? "56, 189, 248" : "245, 158, 11";
+  const dir = isPresent ? 1 : -1;
+
+  for (const p of state.particles) {
+    p.x += p.vx;
+    p.y += p.vy * dir;
+
+    if (p.y < -10) p.y = canvas.height + 10;
+    if (p.y > canvas.height + 10) p.y = -10;
+    if (p.x < -10) p.x = canvas.width + 10;
+    if (p.x > canvas.width + 10) p.x = -10;
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${color}, ${p.alpha})`;
+    ctx.fill();
+  }
+}
+
 function render() {
   state.tick += 0.05;
   const isPresent = state.era === "present";
@@ -265,6 +350,27 @@ function render() {
   // Background
   ctx.fillStyle = isPresent ? "#080f1e" : "#151008";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Atmospheric radial glow
+  const atm = ctx.createRadialGradient(
+    canvas.width / 2,
+    canvas.height / 2,
+    40,
+    canvas.width / 2,
+    canvas.height / 2,
+    460
+  );
+  atm.addColorStop(0, isPresent ? "rgba(56, 189, 248, 0.1)" : "rgba(245, 158, 11, 0.1)");
+  atm.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = atm;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Glowing background clocks
+  drawGlowingClock(220, 240, 130, isPresent);
+  drawGlowingClock(590, 240, 95, isPresent);
+
+  // Floating time particles
+  drawTimeParticles(isPresent);
 
   // Subtle grid
   if (settings.showGrid) {
@@ -371,6 +477,19 @@ function render() {
   ctx.strokeStyle = "#ffffff";
   ctx.stroke();
   ctx.restore();
+
+  // Era switch shockwave ring
+  if (state.shockwave > 0.01) {
+    const radius = (1 - state.shockwave) * 140 + 16;
+    ctx.beginPath();
+    ctx.arc(plx, ply, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = isPresent
+      ? `rgba(56, 189, 248, ${state.shockwave * 0.6})`
+      : `rgba(245, 158, 11, ${state.shockwave * 0.6})`;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    state.shockwave *= 0.9;
+  }
 
   // Era switch flash
   if (settings.eraFlash && state.flashAlpha > 0.01) {
