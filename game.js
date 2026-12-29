@@ -116,7 +116,17 @@ const state = {
   levelIndex: 0,
   era: "present", // "present" | "past"
   moves: 0,
-  player: { x: 1, y: 1 },
+  player: {
+    x: 1,
+    y: 1,
+    renderX: 1,
+    renderY: 1,
+    dirX: 1,
+    dirY: 0,
+    bumpX: 0,
+    bumpY: 0,
+    trail: [],
+  },
   shards: [],
   collectedShards: 0,
   exit: { x: 18, y: 1 },
@@ -152,7 +162,15 @@ function loadLevel(index) {
     for (let c = 0; c < COLS; c++) {
       const ch = line[c] || "#";
       if (ch === "S") {
-        state.player = { x: c, y: r };
+        state.player.x = c;
+        state.player.y = r;
+        state.player.renderX = c;
+        state.player.renderY = r;
+        state.player.dirX = 1;
+        state.player.dirY = 0;
+        state.player.bumpX = 0;
+        state.player.bumpY = 0;
+        state.player.trail = [];
         row.push(".");
       } else if (ch === "E") {
         state.exit = { x: c, y: r };
@@ -204,9 +222,19 @@ function switchEra() {
 
 function movePlayer(dx, dy) {
   if (state.levelComplete) return;
+  state.player.dirX = dx;
+  state.player.dirY = dy;
+
   const nx = state.player.x + dx;
   const ny = state.player.y + dy;
-  if (isBlocked(nx, ny, state.era)) return;
+  if (isBlocked(nx, ny, state.era)) {
+    state.player.bumpX = dx * 0.18;
+    state.player.bumpY = dy * 0.18;
+    return;
+  }
+
+  state.player.trail.push({ x: state.player.renderX, y: state.player.renderY, alpha: 0.45 });
+  if (state.player.trail.length > 6) state.player.trail.shift();
 
   state.player.x = nx;
   state.player.y = ny;
@@ -463,12 +491,50 @@ function render() {
     ctx.restore();
   }
 
-  // Player
-  const plx = state.player.x * TILE + TILE / 2;
-  const ply = state.player.y * TILE + TILE / 2;
+  // Smooth player interpolation & bump decay
+  state.player.renderX += (state.player.x - state.player.renderX) * 0.28;
+  state.player.renderY += (state.player.y - state.player.renderY) * 0.28;
+  state.player.bumpX *= 0.78;
+  state.player.bumpY *= 0.78;
+
+  // Player motion trail
+  for (let i = state.player.trail.length - 1; i >= 0; i--) {
+    const t = state.player.trail[i];
+    t.alpha *= 0.88;
+    if (t.alpha < 0.03) {
+      state.player.trail.splice(i, 1);
+      continue;
+    }
+    ctx.beginPath();
+    ctx.arc(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2, 9, 0, Math.PI * 2);
+    ctx.fillStyle = isPresent
+      ? `rgba(56, 189, 248, ${t.alpha * 0.5})`
+      : `rgba(245, 158, 11, ${t.alpha * 0.5})`;
+    ctx.fill();
+  }
+
+  // Player character
+  const bob = Math.sin(state.tick * 2.5) * 1.4;
+  const plx = (state.player.renderX + state.player.bumpX) * TILE + TILE / 2;
+  const ply = (state.player.renderY + state.player.bumpY) * TILE + TILE / 2 + bob;
+
   ctx.save();
+  ctx.translate(plx, ply);
+
+  // Rotating outer energy ring
+  ctx.save();
+  ctx.rotate(state.tick * (isPresent ? 1.2 : -1.2));
+  ctx.setLineDash([5, 5]);
   ctx.beginPath();
-  ctx.arc(plx, ply, 12, 0, Math.PI * 2);
+  ctx.arc(0, 0, 16, 0, Math.PI * 2);
+  ctx.strokeStyle = isPresent ? "rgba(56, 189, 248, 0.75)" : "rgba(245, 158, 11, 0.75)";
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.restore();
+
+  // Core body
+  ctx.beginPath();
+  ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
   ctx.fillStyle = isPresent ? "#38bdf8" : "#f59e0b";
   ctx.shadowColor = isPresent ? "#38bdf8" : "#f59e0b";
   ctx.shadowBlur = 16;
@@ -476,6 +542,14 @@ function render() {
   ctx.lineWidth = 2;
   ctx.strokeStyle = "#ffffff";
   ctx.stroke();
+
+  // Directional visor
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.arc(state.player.dirX * 4.5, state.player.dirY * 4.5, 3, 0, Math.PI * 2);
+  ctx.fillStyle = "#060913";
+  ctx.fill();
+
   ctx.restore();
 
   // Era switch shockwave ring
@@ -596,6 +670,42 @@ menuExit.addEventListener("click", () => {
   );
   document.getElementById("btn-exit-return").addEventListener("click", closeModal);
 });
+
+// Mobile D-pad & swipe controls
+document.querySelectorAll(".dpad-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const dir = btn.dataset.dir;
+    if (dir === "up") movePlayer(0, -1);
+    else if (dir === "down") movePlayer(0, 1);
+    else if (dir === "left") movePlayer(-1, 0);
+    else if (dir === "right") movePlayer(1, 0);
+  });
+});
+
+const mobileEraBtn = document.getElementById("mobile-era");
+if (mobileEraBtn) {
+  mobileEraBtn.addEventListener("click", switchEra);
+}
+
+let touchStartX = 0;
+let touchStartY = 0;
+canvas.addEventListener("touchstart", (e) => {
+  const t = e.touches[0];
+  touchStartX = t.clientX;
+  touchStartY = t.clientY;
+}, { passive: true });
+
+canvas.addEventListener("touchend", (e) => {
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStartX;
+  const dy = t.clientY - touchStartY;
+  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    movePlayer(dx > 0 ? 1 : -1, 0);
+  } else {
+    movePlayer(0, dy > 0 ? 1 : -1);
+  }
+}, { passive: true });
 
 loadLevel(0);
 requestAnimationFrame(render);
