@@ -35,6 +35,8 @@ const btnHome = document.getElementById("btn-home");
 const btnPause = document.getElementById("btn-pause");
 const pauseOverlay = document.getElementById("pause-overlay");
 const btnResume = document.getElementById("btn-resume");
+const btnPauseRestart = document.getElementById("btn-pause-restart");
+const btnPauseHowto = document.getElementById("btn-pause-howto");
 const btnPauseHome = document.getElementById("btn-pause-home");
 const progressFill = document.getElementById("progress-fill");
 const sequenceBanner = document.getElementById("sequence-banner");
@@ -42,6 +44,7 @@ const sequenceBanner = document.getElementById("sequence-banner");
 const AudioFX = {
   ctx: null,
   enabled: true,
+  musicVolume: 0.5,
   musicTimer: null,
   init() {
     if (!this.ctx) {
@@ -96,8 +99,8 @@ const AudioFX = {
     const notes = [130.81, 164.81, 196.0, 164.81];
     let step = 0;
     this.musicTimer = setInterval(() => {
-      if (!this.enabled || state.paused || gameScreen.classList.contains("hidden")) return;
-      this.playTone(notes[step % notes.length], 0.45, "sine", 0.035);
+      if (!this.enabled || this.musicVolume <= 0 || state.paused || gameScreen.classList.contains("hidden")) return;
+      this.playTone(notes[step % notes.length], 0.45, "sine", 0.06 * this.musicVolume);
       step += 1;
     }, 600);
   },
@@ -616,6 +619,8 @@ btnEra.addEventListener("click", switchEra);
 btnReset.addEventListener("click", () => loadLevel(state.levelIndex));
 btnPause.addEventListener("click", togglePause);
 btnResume.addEventListener("click", togglePause);
+btnPauseRestart.addEventListener("click", () => loadLevel(state.levelIndex));
+btnPauseHowto.addEventListener("click", () => menuHowto.click());
 btnPauseHome.addEventListener("click", showHome);
 btnRetry.addEventListener("click", () => loadLevel(state.levelIndex));
 btnNext.addEventListener("click", () => {
@@ -1118,8 +1123,12 @@ menuSettings.addEventListener("click", () => {
     "Settings",
     `
       <label class="setting-row">
-        <span>Sound & Background Music</span>
+        <span>Sound Effects</span>
         <input id="opt-sound" type="checkbox" ${AudioFX.enabled ? "checked" : ""} />
+      </label>
+      <label class="setting-row">
+        <span>Music Volume</span>
+        <input id="opt-music-vol" type="range" min="0" max="100" value="${Math.round(AudioFX.musicVolume * 100)}" />
       </label>
       <label class="setting-row">
         <span>Era Switch Flash</span>
@@ -1133,6 +1142,9 @@ menuSettings.addEventListener("click", () => {
   );
   document.getElementById("opt-sound").addEventListener("change", (e) => {
     AudioFX.enabled = e.target.checked;
+  });
+  document.getElementById("opt-music-vol").addEventListener("input", (e) => {
+    AudioFX.musicVolume = Number(e.target.value) / 100;
   });
   document.getElementById("opt-flash").addEventListener("change", (e) => {
     settings.eraFlash = e.target.checked;
