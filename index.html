@@ -3,25 +3,66 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TIME SWITCH</title>
+  <title>TIME SWITCH — Temporal Puzzle</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="game-container">
+  <main class="game-shell">
     <header class="hud">
-      <h1>TIME SWITCH</h1>
-      <div class="stats">
-        <span id="era-badge" class="badge era-present">PRESENT</span>
-        <span>Score: <strong id="score">0</strong></span>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">⧖</div>
+        <div>
+          <h1>TIME SWITCH</h1>
+          <p class="subtitle">Temporal Puzzle</p>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">LEVEL</span>
+          <strong id="level-display">1 / 4</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SHARDS</span>
+          <strong id="shards-display">0 / 0</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">MOVES</span>
+          <strong id="moves-display">0</strong>
+        </div>
+        <div id="era-badge" class="era-badge era-present">
+          <span class="era-dot"></span>
+          <span id="era-text">PRESENT</span>
+        </div>
       </div>
     </header>
 
-    <canvas id="gameCanvas" width="800" height="450"></canvas>
+    <section class="stage-wrapper">
+      <canvas id="gameCanvas" width="800" height="480"></canvas>
 
-    <footer class="controls-hint">
-      <span><kbd>Arrow Keys</kbd> / <kbd>WASD</kbd> Move</span>
-      <span><kbd>Space</kbd> Switch Era</span>
-      <span><kbd>R</kbd> Restart</span>
+      <div id="overlay" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="overlay-card">
+          <p id="overlay-kicker" class="overlay-kicker">TEMPORAL SYNC COMPLETE</p>
+          <h2 id="overlay-title">Level Cleared</h2>
+          <p id="overlay-desc" class="overlay-desc">You stabilized the timeline.</p>
+          <div class="overlay-actions">
+            <button id="btn-next" class="btn btn-primary">Next Level</button>
+            <button id="btn-retry" class="btn btn-secondary">Replay</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="controls-bar">
+      <div class="controls-hints">
+        <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+        <span><kbd>Space</kbd> Switch Era</span>
+        <span><kbd>R</kbd> Reset Level</span>
+      </div>
+      <div class="controls-actions">
+        <button id="btn-era" class="btn-chip" type="button">Switch Era</button>
+        <button id="btn-reset" class="btn-chip" type="button">Reset</button>
+      </div>
     </footer>
   </main>
 
