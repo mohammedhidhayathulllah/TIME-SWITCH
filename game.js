@@ -51,6 +51,7 @@ const ROWS = 12; // 480 / 40
 const LEVELS = [
   {
     name: "Tutorial: Time Basics",
+    timeLimit: 90,
     hint: "Step on the Magenta switch to open the gate, press Space to phase through cyan walls, grab the shard, and enter the portal.",
     map: [
       "####################",
@@ -69,6 +70,7 @@ const LEVELS = [
   },
   {
     name: "First Echo",
+    timeLimit: 60,
     map: [
       "####################",
       "#..................#",
@@ -86,6 +88,7 @@ const LEVELS = [
   },
   {
     name: "Temporal Shards",
+    timeLimit: 60,
     map: [
       "####################",
       "#S.....P...........#",
@@ -103,6 +106,7 @@ const LEVELS = [
   },
   {
     name: "Paradox Lock",
+    timeLimit: 55,
     map: [
       "####################",
       "#S..P.......A.....*#",
@@ -120,6 +124,7 @@ const LEVELS = [
   },
   {
     name: "Chronos Core",
+    timeLimit: 50,
     map: [
       "####################",
       "#S..P....*....A...*#",
@@ -193,6 +198,7 @@ const state = {
   sequence: [],
   sequenceIndex: 0,
   sequenceTimer: null,
+  sequenceInterval: null,
   bursts: [],
   flashAlpha: 0,
   shockwave: 0,
@@ -243,6 +249,7 @@ function loadLevel(index) {
   state.sequence = [];
   state.sequenceIndex = 0;
   if (state.sequenceTimer) clearTimeout(state.sequenceTimer);
+  if (state.sequenceInterval) clearInterval(state.sequenceInterval);
   state.bursts = [];
   state.levelComplete = false;
   state.flashAlpha = 0;
@@ -309,14 +316,26 @@ function setupSwitchSequence() {
     .join("<span>→</span>");
 
   const hintText = LEVELS[state.levelIndex].hint;
-  sequenceBanner.innerHTML = hintText
-    ? `<span>${hintText}</span>`
-    : `<span>MEMORIZE ORDER:</span>${chips}`;
+  let remaining = hintText ? 5 : 3;
+
+  const renderBanner = () => {
+    sequenceBanner.innerHTML = hintText
+      ? `<span>${hintText} (${remaining}s)</span>`
+      : `<span>MEMORIZE ORDER (${remaining}s):</span>${chips}`;
+  };
+
+  renderBanner();
   sequenceBanner.classList.remove("hidden");
 
-  state.sequenceTimer = setTimeout(() => {
-    sequenceBanner.classList.add("hidden");
-  }, hintText ? 5500 : 3000);
+  state.sequenceInterval = setInterval(() => {
+    remaining -= 1;
+    if (remaining > 0) {
+      renderBanner();
+    } else {
+      clearInterval(state.sequenceInterval);
+      sequenceBanner.classList.add("hidden");
+    }
+  }, 1000);
 }
 
 function updateHUD() {
@@ -324,6 +343,7 @@ function updateHUD() {
   shardsDisplay.textContent = `${state.collectedShards} / ${state.shards.length}`;
   movesDisplay.textContent = String(state.moves);
   timeDisplay.textContent = state.timeLeft !== null ? `${state.timeLeft}s` : "∞";
+  timeDisplay.classList.toggle("time-low", state.timeLeft !== null && state.timeLeft <= 10);
   hpDisplay.textContent = String(state.hp);
   eraText.textContent = state.era.toUpperCase();
   eraBadge.className = `era-badge era-${state.era}`;
@@ -440,6 +460,7 @@ function movePlayer(dx, dy) {
       sequenceBanner.innerHTML = `<span style="color:#f87171">WRONG ORDER — SWITCHES RESET</span>`;
       sequenceBanner.classList.remove("hidden");
       if (state.sequenceTimer) clearTimeout(state.sequenceTimer);
+  if (state.sequenceInterval) clearInterval(state.sequenceInterval);
       state.sequenceTimer = setTimeout(() => {
         sequenceBanner.classList.add("hidden");
       }, 1800);
@@ -918,6 +939,9 @@ const settings = {
 };
 
 function showHome() {
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  if (state.sequenceTimer) clearTimeout(state.sequenceTimer);
+  if (state.sequenceInterval) clearInterval(state.sequenceInterval);
   gameScreen.classList.add("hidden");
   homeScreen.classList.remove("hidden");
 }
