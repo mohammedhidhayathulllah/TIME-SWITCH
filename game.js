@@ -39,6 +39,70 @@ const btnPauseHome = document.getElementById("btn-pause-home");
 const progressFill = document.getElementById("progress-fill");
 const sequenceBanner = document.getElementById("sequence-banner");
 
+const AudioFX = {
+  ctx: null,
+  enabled: true,
+  musicTimer: null,
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+  },
+  playTone(freq, duration = 0.12, type = "sine", gainVal = 0.12, delay = 0) {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(gainVal, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  },
+  click() {
+    this.playTone(520, 0.06, "triangle", 0.08);
+  },
+  switchOk() {
+    this.playTone(587.33, 0.1, "sine", 0.12, 0);
+    this.playTone(880, 0.16, "sine", 0.12, 0.07);
+  },
+  shard() {
+    this.playTone(784, 0.1, "triangle", 0.1, 0);
+    this.playTone(1046.5, 0.15, "triangle", 0.1, 0.06);
+  },
+  tick() {
+    this.playTone(920, 0.05, "square", 0.04);
+  },
+  success() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.playTone(f, 0.22, "triangle", 0.11, i * 0.08);
+    });
+  },
+  fail() {
+    this.playTone(220, 0.18, "sawtooth", 0.1, 0);
+    this.playTone(146.83, 0.28, "sawtooth", 0.1, 0.12);
+  },
+  startMusic() {
+    if (this.musicTimer) return;
+    const notes = [130.81, 164.81, 196.0, 164.81];
+    let step = 0;
+    this.musicTimer = setInterval(() => {
+      if (!this.enabled || state.paused || gameScreen.classList.contains("hidden")) return;
+      this.playTone(notes[step % notes.length], 0.45, "sine", 0.035);
+      step += 1;
+    }, 600);
+  },
+};
+
 const TILE = 40;
 const COLS = 20; // 800 / 40
 const ROWS = 12; // 480 / 40
@@ -248,8 +312,10 @@ function loadLevel(index) {
       if (state.levelComplete || state.paused) return;
       state.timeLeft -= 1;
       updateHUD();
+      if (state.timeLeft > 0 && state.timeLeft <= 10) AudioFX.tick();
       if (state.timeLeft <= 0) {
         clearInterval(state.timerInterval);
+        AudioFX.fail();
         state.levelComplete = true;
         overlayKicker.textContent = "TIME COLLAPSE";
         overlayTitle.textContent = "Time's Up!";
@@ -393,6 +459,7 @@ function damagePlayer(amount = 1) {
   state.invuln = 45;
   state.flashAlpha = 0.4;
   spawnBurst(state.player.x, state.player.y, "248, 113, 113");
+  AudioFX.fail();
   addScore(-75);
 
   if (state.hp <= 0) {
@@ -469,6 +536,7 @@ function movePlayer(dx, dy) {
       shard.collected = true;
       state.collectedShards += 1;
       addScore(100);
+      AudioFX.shard();
       spawnBurst(nx, ny, "232, 121, 249");
     }
   }
@@ -483,6 +551,7 @@ function movePlayer(dx, dy) {
       state.switches[stepped] = true;
       state.sequenceIndex += 1;
       addScore(150);
+      AudioFX.switchOk();
       const color =
         stepped === "1" ? "236, 72, 153" : stepped === "2" ? "45, 212, 191" : "251, 191, 36";
       spawnBurst(nx, ny, color);
@@ -491,6 +560,7 @@ function movePlayer(dx, dy) {
       state.switches = { "1": false, "2": false, "3": false };
       state.sequenceIndex = 0;
       addScore(-50);
+      AudioFX.fail();
       spawnBurst(nx, ny, "248, 113, 113");
       sequenceBanner.innerHTML = `<span style="color:#f87171">WRONG ORDER — SWITCHES RESET</span>`;
       sequenceBanner.classList.remove("hidden");
@@ -513,6 +583,7 @@ function movePlayer(dx, dy) {
 
 function showOverlay() {
   if (state.timerInterval) clearInterval(state.timerInterval);
+  AudioFX.success();
   const speedBonus = state.timeLeft !== null ? state.timeLeft * 10 : 0;
   if (speedBonus > 0) addScore(speedBonus);
 
@@ -990,6 +1061,8 @@ function showHome() {
 }
 
 function startGame(levelIndex = 0) {
+  AudioFX.init();
+  AudioFX.startMusic();
   homeScreen.classList.add("hidden");
   modalBackdrop.classList.add("hidden");
   gameScreen.classList.remove("hidden");
@@ -1045,6 +1118,10 @@ menuSettings.addEventListener("click", () => {
     "Settings",
     `
       <label class="setting-row">
+        <span>Sound & Background Music</span>
+        <input id="opt-sound" type="checkbox" ${AudioFX.enabled ? "checked" : ""} />
+      </label>
+      <label class="setting-row">
         <span>Era Switch Flash</span>
         <input id="opt-flash" type="checkbox" ${settings.eraFlash ? "checked" : ""} />
       </label>
@@ -1054,6 +1131,9 @@ menuSettings.addEventListener("click", () => {
       </label>
     `
   );
+  document.getElementById("opt-sound").addEventListener("change", (e) => {
+    AudioFX.enabled = e.target.checked;
+  });
   document.getElementById("opt-flash").addEventListener("change", (e) => {
     settings.eraFlash = e.target.checked;
   });
@@ -1108,6 +1188,10 @@ canvas.addEventListener("touchend", (e) => {
     movePlayer(0, dy > 0 ? 1 : -1);
   }
 }, { passive: true });
+
+document.addEventListener("click", (e) => {
+  if (e.target.closest("button")) AudioFX.click();
+});
 
 loadLevel(0);
 requestAnimationFrame(render);
